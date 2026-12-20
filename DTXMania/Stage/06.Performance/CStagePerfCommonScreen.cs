@@ -312,6 +312,8 @@ internal abstract class CStagePerfCommonScreen : CStage
         guitars[0] = MakeGuitar(EPlayer.Guitar1);
         guitars[1] = MakeGuitar(EPlayer.Guitar2);
 
+        MidiPlaybackRecorder.Start();
+
 
         //let the loading sound gracefully fade out
         CDTXMania.Skin.tRemoveMixerAll(CDTXMania.Skin.soundNowLoading);
@@ -353,6 +355,7 @@ internal abstract class CStagePerfCommonScreen : CStage
     }
     public override void OnDeactivate()
     {
+        MidiPlaybackRecorder.Stop();
         // Restore the previous GC latency mode so menus and results can reclaim
         // memory freely again.
         System.Runtime.GCSettings.LatencyMode = _previousGcLatencyMode;
@@ -554,6 +557,7 @@ internal abstract class CStagePerfCommonScreen : CStage
             tHandleInput_Drums();
             tHandleInput_GuitarBass(EPlayer.Guitar1);
             tHandleInput_GuitarBass(EPlayer.Guitar2);
+            MidiPlaybackRecorder.Record(CDTXMania.InputManager, AudioMixer.Timer.nResetAtMs);
         }
 
         HandleArrowKeys(keyboard);
