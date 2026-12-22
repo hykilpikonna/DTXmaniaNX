@@ -202,6 +202,8 @@ Runtime/DTXFiles/*
 
 # NuGet natives the build copies next to the executable; the repo's own natives live in Runtime/lib
 /Runtime/*.dll
+/Runtime/*.so
+/Runtime/*.dylib
 
 # IDE files
 .idea/*
