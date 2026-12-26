@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using DTXMania.UI.Skin;
 using System.Numerics;
 using DTXMania.Core;
@@ -353,7 +353,6 @@ internal class CStageResult : CStage
 					}
 
 					ini.tExport(iniPath);
-					SaveMidiPlayback();
 				}
 				//---------------------
 				#endregion
@@ -363,12 +362,6 @@ internal class CStageResult : CStage
 				if (!CDTXMania.bCompactMode)
 				{
 					CChartData cChartData = CDTXMania.chosenChartData;
-					cChartData?.UpdateScoreIniInformation();
-					CChartData? chosenSongChart = (CDTXMania.chosenSong != null && CDTXMania.confirmedSongDifficulty >= 0 && CDTXMania.confirmedSongDifficulty < CDTXMania.chosenSong.charts.Length)
-						? CDTXMania.chosenSong.charts[CDTXMania.confirmedSongDifficulty]
-						: null;
-					chosenSongChart?.UpdateScoreIniInformation();
-
 					STDGBVALUE<bool> isUpdateNeeded = CScoreIni.tGetIsUpdateNeeded();
 					for (int instrument = 0; instrument < 3; instrument++)
 					{
@@ -377,32 +370,26 @@ internal class CStageResult : CStage
 							// FullCombo した記録を FullCombo なしで超えた場合、FullCombo マークが消えてしまう。
 							// → FullCombo は、最新記録と関係なく、一度達成したらずっとつくようにする。(2010.9.11)
 							cChartData.SongInformation.FullCombo[instrument] = stPerformanceEntry[instrument].bIsFullCombo | bExistingFullCombo[instrument];
-							if (chosenSongChart != null) chosenSongChart.SongInformation.FullCombo[instrument] = cChartData.SongInformation.FullCombo[instrument];
 
 							if (bNewRecordSkill[instrument])
 							{
 								cChartData.SongInformation.HighCompletionRate[instrument] = stPerformanceEntry[instrument].dbPerformanceSkill;
 								// New Song Progress for new skill record
 								cChartData.SongInformation.progress[instrument] = stPerformanceEntry[instrument].strProgress;
-								if (chosenSongChart != null)
-								{
-									chosenSongChart.SongInformation.HighCompletionRate[instrument] = cChartData.SongInformation.HighCompletionRate[instrument];
-									chosenSongChart.SongInformation.progress[instrument] = cChartData.SongInformation.progress[instrument];
-								}
 							}
 
 							if (bNewRecordRank[instrument])
 							{
 								cChartData.SongInformation.BestRank[instrument] = nRankValue[instrument];
-								if (chosenSongChart != null) chosenSongChart.SongInformation.BestRank[instrument] = cChartData.SongInformation.BestRank[instrument];
 							}
 
 							//Check if Progress record existed or not; if not, update anyway
 							if (CScoreIni.tProgressBarLength(cChartData.SongInformation.progress[instrument]) == 0)
 							{
 								cChartData.SongInformation.progress[instrument] = stPerformanceEntry[instrument].strProgress;
-								if (chosenSongChart != null) chosenSongChart.SongInformation.progress[instrument] = cChartData.SongInformation.progress[instrument];
 							}
+
+							CDTXMania.chosenSongChart.CopyRecordsFrom(cChartData, instrument);
 						}
 					}
 				}
@@ -535,59 +522,8 @@ internal class CStageResult : CStage
 			}
 		}
 	}
-
-	private void SaveMidiPlayback()
-	{
-		if (string.IsNullOrEmpty(CDTXMania.DTX?.strFileNameFullPath))
-		{
-			return;
-		}
-
-		bool midiUsed = false;
-
-		for (int inst = 0; inst < 3; inst++)
-		{
-			if (!bAuto[inst] && stPerformanceEntry[inst].bMIDIUsed)
-			{
-				midiUsed = true;
-				break;
-			}
-		}
-
-		// Only store when MIDI input was used and events were recorded
-		if (!midiUsed || !MidiPlaybackRecorder.HasEvents)
-		{
-			return;
-		}
-
-		string defaultPath = CDTXMania.DTX.strFileNameFullPath + ".mid";
-		string midiPath = defaultPath;
-
-		if (File.Exists(midiPath))
-		{
-			string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-			midiPath = $"{CDTXMania.DTX.strFileNameFullPath}.{timestamp}.mid";
-			int counter = 1;
-			while (File.Exists(midiPath))
-			{
-				midiPath = $"{CDTXMania.DTX.strFileNameFullPath}.{timestamp}_{counter}.mid";
-				counter++;
-			}
-		}
-		try
-		{
-			MidiPlaybackRecorder.SaveToFile(midiPath);
-			Trace.TraceInformation($"MIDI playback saved to: {midiPath}");
-		}
-		catch (Exception ex)
-		{
-			Trace.TraceError($"Failed to save MIDI playback to {midiPath}: {ex.Message}");
-		}
-	}
-
 	public override void OnDeactivate()
 	{
-		MidiPlaybackRecorder.Clear();
 		base.OnDeactivate();
 	}
 	public override void OnManagedCreateResources()

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DTXMania.Core;
 using DTXMania.UI.DynamicElements;
@@ -390,38 +390,24 @@ public class CChartData
         return bChartExistForMode;
     }
 
+    //called after a play, so sorting by last played doesn't need a rescan
     public void UpdateScoreIniInformation()
     {
-        if (instrumentSources != null)
-        {
-            DateTime latestDate = DateTime.MinValue;
-            long latestSize = 0L;
-            foreach (var source in instrumentSources)
-            {
-                if (source != null)
-                {
-                    source.UpdateScoreIniInformation();
-                    if (source.ScoreIniInformation.LastModified > latestDate)
-                    {
-                        latestDate = source.ScoreIniInformation.LastModified;
-                        latestSize = source.ScoreIniInformation.FileSize;
-                    }
-                }
-            }
-            ScoreIniInformation = new STScoreIniInformation(latestDate, latestSize);
-            return;
-        }
+        FileInfo info = new(FileInformation.AbsoluteFilePath + ".score.ini");
 
-        string path = FileInformation.AbsoluteFilePath + ".score.ini";
-        if (File.Exists(path))
-        {
-            FileInfo info = new(path);
-            ScoreIniInformation = new STScoreIniInformation(info.LastWriteTime, info.Length);
-        }
-        else if (ScoreIniInformation.FileSize == 0 && !CDTXMania.ConfigIni.bScoreIniを出力する)
-        {
-            ScoreIniInformation = new STScoreIniInformation(DateTime.Now, 1L);
-        }
+        //without score saving there is no file, but it was still played just now
+        ScoreIniInformation = info.Exists
+            ? new STScoreIniInformation(info.LastWriteTime, info.Length)
+            : new STScoreIniInformation(DateTime.Now, 1L);
+    }
+
+    //update merged guitar/bass proxy from the chart that was played
+    public void CopyRecordsFrom(CChartData source, int instrument)
+    {
+        SongInformation.FullCombo[instrument] = source.SongInformation.FullCombo[instrument];
+        SongInformation.HighCompletionRate[instrument] = source.SongInformation.HighCompletionRate[instrument];
+        SongInformation.BestRank[instrument] = source.SongInformation.BestRank[instrument];
+        SongInformation.progress[instrument] = source.SongInformation.progress[instrument];
     }
 
     public void LoadScoreFile()
@@ -433,9 +419,6 @@ public class CChartData
         
 		try
 		{
-			FileInfo info = new(path);
-			ScoreIniInformation = new STScoreIniInformation(info.LastWriteTime, info.Length);
-
 			CScoreIni ini = new(path);
 
 			for (int nInstrumentNumber = 0; nInstrumentNumber < 3; nInstrumentNumber++)

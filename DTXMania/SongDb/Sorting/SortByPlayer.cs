@@ -47,21 +47,15 @@ public class SortByPlayer : SongDbSort
         //go through songs and add them based on if they have a score, and if yes, the last played date
         foreach (SongNode songNode in songDb.flattenedSongList)
         {
-            CChartData? lastPlayedChart = songNode.charts
-                .Where(chart => chart != null && chart.HasChartForCurrentMode())
-                .Select(chart => chart.ForCurrentInstrument())
-                .Where(chart => chart != null && chart.ScoreIniInformation.FileSize != 0)
-                .OrderByDescending(chart => chart.ScoreIniInformation.LastModified)
-                .FirstOrDefault();
+            DateTime? lastPlayed = GetLastPlayed(songNode);
 
-            if (lastPlayedChart == null)
+            if (lastPlayed == null)
             {
                 SongNode.Clone(songNode, neverNode);
                 continue; // skip if no last played chart
             }
 
-            DateTime lastPlayed = lastPlayedChart.ScoreIniInformation.LastModified;
-            TimeSpan timeSinceLastPlayed = DateTime.Now - lastPlayed;
+            TimeSpan timeSinceLastPlayed = DateTime.Now - lastPlayed.Value;
 
             switch (timeSinceLastPlayed.TotalDays)
             {
@@ -93,7 +87,7 @@ public class SortByPlayer : SongDbSort
 
         foreach (SongNode box in recentlyPlayed.childNodes)
         {
-            OrderByLastPlayedDate(box.childNodes);
+            box.childNodes = OrderByLastPlayedDate(box.childNodes);
         }
         
         return recentlyPlayed;
@@ -125,14 +119,13 @@ public class SortByPlayer : SongDbSort
             {
                 CChartData? chart = songNode.charts[chartIndex];
                 if (chart == null || !chart.HasChartForCurrentMode()) continue;
-                CChartData resolvedChart = chart.ForCurrentInstrument();
 
                 for (int instrument = 0; instrument < 3; instrument++)
                 {
                     if (CDTXMania.ConfigIni.bDrumsEnabled && instrument != 0) continue;
                     if (!CDTXMania.ConfigIni.bDrumsEnabled && instrument == 0) continue;
 
-                    int rank = resolvedChart.SongInformation.BestRank[instrument];
+                    int rank = chart.SongInformation.BestRank[instrument];
                     if (clearRankNodes.TryGetValue((CScoreIni.ERANK)rank, out SongNode? rankNode))
                     {
                         var newNode = SongNode.Clone(songNode, rankNode, false);
